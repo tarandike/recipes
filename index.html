@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Cookbook Search</title>
+<style>
+:root{
+  --bg:#eef1f4; --card:#ffffff; --ink:#14202b; --muted:#5d6b78; --line:#d5dce3;
+  --accent:#1f5f8b; --accent-ink:#ffffff; --chip:#e1e8ee; --warn:#a4492a;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0f151b; --card:#18212a; --ink:#e7edf2; --muted:#93a1ae; --line:#2a3540;
+        --accent:#6fb1de; --accent-ink:#0f151b; --chip:#232e39; --warn:#e08a66;}
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;
+  padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 14px 8px;border-bottom:1px solid var(--line)}
+.row{display:flex;gap:8px;align-items:center}
+h1{font:600 20px/1.2 Georgia,"Iowan Old Style",serif;margin:0 0 8px;flex:1}
+input,select,button{font:inherit;color:inherit}
+input[type=search],input[type=text]{width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);max-width:100%;flex:1;min-width:0}
+.modes{display:flex;gap:6px;margin:8px 0}
+.modes button{flex:1;padding:8px;border:1px solid var(--line);background:var(--card);border-radius:8px;cursor:pointer}
+.modes button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
+.chip{flex:none;padding:5px 11px;border-radius:999px;background:var(--chip);border:0;cursor:pointer;font-size:14px}
+.chip[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+main{padding:10px 14px 60px;max-width:720px;margin:0 auto}
+.count{color:var(--muted);font-size:14px;margin:6px 2px 10px}
+article{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
+article button.head{all:unset;display:block;width:100%;padding:12px 14px;cursor:pointer;box-sizing:border-box}
+article h2{font:600 18px/1.25 Georgia,"Iowan Old Style",serif;margin:0 0 2px}
+.meta{color:var(--muted);font-size:14px}
+.hit{color:var(--accent);font-size:14px;margin-top:4px}
+.miss{color:var(--warn)}
+.detail{display:none;padding:0 14px 14px;border-top:1px solid var(--line)}
+article.open .detail{display:block}
+.detail h3{font-size:14px;margin:12px 0 4px;color:var(--muted);font-weight:600}
+.detail ul{margin:0;padding-left:20px}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.tags span{background:var(--chip);border-radius:999px;padding:2px 9px;font-size:13px}
+.tools{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.tools button{padding:7px 12px;border:1px solid var(--line);background:var(--bg);border-radius:8px;cursor:pointer}
+details#more{margin-top:6px}
+details#more summary{cursor:pointer;color:var(--accent);font-size:14px;padding:4px 0}
+details#more .row{margin:6px 0}
+details#more label{display:flex;gap:5px;align-items:center;font-size:14px;flex:1}
+.detail textarea{width:100%;margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);font:inherit;min-height:56px}
+.tools button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.empty{text-align:center;color:var(--muted);padding:40px 10px}
+.foot{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:24px;color:var(--muted);font-size:14px}
+.foot label,.foot button{background:none;border:1px solid var(--line);padding:7px 12px;border-radius:8px;cursor:pointer}
+@media (prefers-reduced-motion:no-preference){.detail{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="row"><h1>Cookbook Search</h1><span class="meta" id="total"></span></div>
+  <input type="search" id="q" placeholder="Search title, ingredient, tag, book" autocomplete="off" enterkeyhint="search">
+  <div class="modes" role="group" aria-label="Search mode">
+    <button id="m-search" aria-pressed="true">Search</button>
+    <button id="m-pantry" aria-pressed="false">What can I make?</button>
+  </div>
+  <div class="row">
+    <select id="book" aria-label="Cookbook"><option value="">All cookbooks</option></select>
+    <select id="dish" aria-label="Dish type"><option value="">Any dish</option></select>
+  </div>
+  <div class="chips" id="chips"></div>
+  <details id="more"><summary>More filters</summary>
+    <div class="row"><select id="course" aria-label="Meal"><option value="">Any meal</option></select>
+      <select id="season" aria-label="Season"><option value="">Any season</option></select></div>
+    <div class="row"><select id="time" aria-label="Time"><option value="">Any time</option><option value="30">30 min or less</option><option value="60">60 min or less</option></select>
+      <select id="sort" aria-label="Sort"><option value="">Best match</option><option value="title">Title A-Z</option><option value="book">Cookbook</option><option value="quick">Quickest</option></select></div>
+    <input type="text" id="exclude" placeholder="Leave out: nuts, mushroom, dairy" autocomplete="off">
+    <div class="row"><label><input type="checkbox" id="kid"> Kid-friendly</label><label><input type="checkbox" id="fav"> Favorites</label><label><input type="checkbox" id="made"> Made it</label></div>
+  </details>
+</header>
+<main>
+  <div class="count" id="count"></div>
+  <div id="results"></div>
+  <div class="foot">
+    <label>Load recipes.json<input type="file" id="file" accept=".json,application/json" hidden></label>
+    <button id="export">Export my notes</button>
+    <label>Import notes<input type="file" id="import" accept=".json,application/json" hidden></label>
+    <button id="reset">Use sample data</button>
+  </div>
+</main>
+
+<script>
+/* ---------- sample data (replaced when you load your own recipes.json) ---------- */
+const SAMPLE=[
+{id:0,book:"Salt Fat Acid Heat",author:"Samin Nosrat",year:2017,publisher:"Simon & Schuster",place:"New York",title:"Buttermilk Roast Chicken",page:"291",ingredients:["chicken","buttermilk","salt","sugar","garlic"],ingredients_raw:["1 whole chicken","2 cups buttermilk","2 tbsp kosher salt","1 tbsp sugar","4 garlic cloves"],steps:"Brine the chicken overnight in buttermilk, then roast hot.",cuisine:"american",dish_type:"main",main:"chicken",dietary:[],tags:["make-ahead","comfort"],minutes:90,course:"dinner",season:"any",difficulty:"easy",kid_friendly:true,allergens:["dairy"],methods:["roast"],servings:"4",spice:"none",confidence:"high"},
+{id:1,book:"Salt Fat Acid Heat",title:"Herb Salad with Lemon Vinaigrette",page:"98",ingredients:["parsley","cilantro","mint","lemon","olive oil","salt"],ingredients_raw:["1 bunch parsley","1 bunch cilantro","mint leaves","1 lemon","3 tbsp olive oil"],steps:"Toss soft herbs with vinaigrette just before serving.",cuisine:"",dish_type:"salad",main:"herbs",dietary:["vegan","gluten-free"],tags:["quick","healthy"],minutes:10,confidence:"high"},
+{id:2,book:"Ottolenghi Simple",author:"Yotam Ottolenghi",year:2018,publisher:"Ten Speed Press",place:"Berkeley",title:"Chickpea Stew with Spinach",page:"142",ingredients:["chickpea","spinach","onion","garlic","cumin","tomato"],ingredients_raw:["2 cans chickpeas","200g spinach","1 onion","3 garlic cloves","1 tsp cumin"],steps:"Simmer aromatics with tomato and cumin, add chickpeas and spinach.",cuisine:"middle eastern",dish_type:"main",main:"chickpea",dietary:["vegan","gluten-free"],tags:["weeknight","one-pot"],minutes:35,course:"dinner",season:"fall",difficulty:"easy",kid_friendly:false,allergens:[],methods:["simmer"],servings:"4",spice:"mild",restaurant:"Example Restaurant",city:"London",country:"UK",confidence:"high"},
+{id:3,book:"Ottolenghi Simple",title:"Lemon Shrimp with Green Onion Rice",page:"88",ingredients:["shrimp","lemon","green onion","rice","garlic","butter"],ingredients_raw:["500g prawns","1 lemon","4 scallions","1 cup rice"],steps:"Cook rice, sear shrimp in garlic butter, finish with lemon.",cuisine:"mediterranean",dish_type:"main",main:"shrimp",dietary:["gluten-free"],tags:["quick","weeknight"],minutes:25,confidence:"medium"},
+{id:4,book:"Mastering the Art of Italian",title:"Cacio e Pepe",page:"54",ingredients:["spaghetti","pecorino","pepper","salt"],ingredients_raw:["400g spaghetti","150g pecorino romano","2 tsp black pepper"],steps:"Toast pepper, emulsify cheese with pasta water.",cuisine:"italian",dish_type:"pasta",main:"pasta",dietary:["vegetarian"],tags:["quick","weeknight"],minutes:20,confidence:"high"},
+{id:5,book:"Mastering the Art of Italian",title:"Chicken Cacciatore",page:"201",ingredients:["chicken","tomato","onion","bell pepper","red wine","garlic"],ingredients_raw:["8 chicken thighs","1 can tomatoes","1 onion","2 bell peppers","1 cup red wine"],steps:"Brown chicken, braise with vegetables and wine.",cuisine:"italian",dish_type:"main",main:"chicken",dietary:["dairy-free"],tags:["comfort","party"],minutes:75,confidence:"high"},
+{id:6,book:"Baking Basics",title:"Brown Butter Chocolate Chip Cookies",page:"23",ingredients:["butter","all-purpose flour","sugar","brown sugar","egg","chocolate chip"],ingredients_raw:["1 cup butter","2.5 cups flour","1 cup brown sugar","2 eggs","2 cups chocolate chips"],steps:"Brown the butter, cool, mix, chill dough, bake.",cuisine:"american",dish_type:"dessert",main:"chocolate",dietary:["vegetarian"],tags:["baking","party"],minutes:45,course:"dessert",season:"any",difficulty:"easy",kid_friendly:true,allergens:["dairy","gluten","eggs"],methods:["bake"],servings:"24",spice:"none",confidence:"high"},
+{id:7,book:"Baking Basics",title:"Weeknight Focaccia",page:"61",ingredients:["all-purpose flour","yeast","olive oil","salt","rosemary"],ingredients_raw:["4 cups flour","2 tsp yeast","1/3 cup olive oil"],steps:"Mix, rest, dimple, bake.",cuisine:"italian",dish_type:"bread",main:"flour",dietary:["vegan"],tags:["baking","make-ahead"],minutes:150,confidence:"low"}
+];
+
+/* ---------- storage (IndexedDB, falls back to memory) ---------- */
+const DB={
+  open(){return new Promise((res,rej)=>{try{const r=indexedDB.open("cookbook",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
+  async get(k){try{const d=await this.open();return await new Promise((res,rej)=>{const q=d.transaction("kv").objectStore("kv").get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}catch(e){return undefined}},
+  async set(k,v){try{const d=await this.open();return await new Promise((res,rej)=>{const t=d.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){}},
+  async del(k){try{const d=await this.open();const t=d.transaction("kv","readwrite");t.objectStore("kv").delete(k)}catch(e){}}
+};
+
+/* ---------- state ---------- */
+let USER={}, DATA=[], mode="search", chipSel=new Set(), openId=null;
+const $=id=>document.getElementById(id);
+const ukey=r=>r.book+"|"+(r.title||"")+"|"+(r.page||"");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm=s=>s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9\s\-]/g," ").replace(/\s+/g," ").trim();
+const stem=w=>w.length>3&&w.endsWith("s")&&!w.endsWith("ss")?w.slice(0,-1):w;
+
+function prepare(list){
+  DATA=list.map(r=>({...r,
+    _title:norm(r.title||""),_ing:(r.ingredients||[]).map(norm),_raw:norm((r.ingredients_raw||[]).join(" ")),
+    _tags:norm([...(r.tags||[]),r.cuisine,r.dish_type,r.main,r.course,r.season,r.spice,r.difficulty,r.kid_friendly?"kid-friendly":"",...(r.dietary||[]),...(r.methods||[]),...(r.equipment||[])].join(" ")),_allerg:norm([...(r.allergens||[]),...(r.dietary||[])].join(" ")),_book:norm([r.book,r.author,r.year,r.publisher,r.place,r.restaurant,r.city,r.country,r.book_type,...(r.subjects||[])].filter(Boolean).join(" "))}));
+  $("total").textContent=DATA.length+" recipes";
+  const fill=(sel,vals,label)=>{const cur=sel.value;sel.innerHTML=`<option value="">${label}</option>`+[...vals].sort().map(v=>`<option>${esc(v)}</option>`).join("");sel.value=cur};
+  fill($("book"),new Set(DATA.map(r=>r.book).filter(Boolean)),"All cookbooks");
+  fill($("dish"),new Set(DATA.map(r=>r.dish_type).filter(Boolean)),"Any dish");
+  fill($("course"),new Set(DATA.map(r=>r.course).filter(x=>x&&x!=="any")),"Any meal");
+  fill($("season"),new Set(DATA.map(r=>r.season).filter(x=>x&&x!=="any")),"Any season");
+  const counts={};DATA.forEach(r=>[...(r.dietary||[]),...(r.tags||[]),r.cuisine].filter(Boolean).forEach(t=>counts[t]=(counts[t]||0)+1));
+  const top=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,24).map(e=>e[0]);
+  $("chips").innerHTML=top.map(t=>`<button class="chip" aria-pressed="${chipSel.has(t)}" data-t="${esc(t)}">${esc(t)}</button>`).join("");
+}
+
+/* ---------- search ---------- */
+function sortRes(out){const sort=$("sort").value;
+  const cmp={title:(a,b)=>a.r.title.localeCompare(b.r.title),book:(a,b)=>a.r.book.localeCompare(b.r.book)||(parseInt(a.r.page)||0)-(parseInt(b.r.page)||0),
+    quick:(a,b)=>(a.r.minutes||999)-(b.r.minutes||999)}[sort];
+  return out.sort(cmp||((a,b)=>b.score-a.score||a.r.title.localeCompare(b.r.title)))}
+function runSearch(){
+  const book=$("book").value,dish=$("dish").value,raw=$("q").value;
+  let out=[];
+  const course=$("course").value,season=$("season").value,tmax=+$("time").value,kid=$("kid").checked,favO=$("fav").checked,madeO=$("made").checked;
+  const ex=$("exclude").value.split(/[,\n]/).map(norm).filter(Boolean).map(w=>w.split(" ").map(stem).join(" "));
+  const base=DATA.filter(r=>(!book||r.book===book)&&(!dish||r.dish_type===dish)&&(!course||r.course===course)&&(!season||r.season===season)&&
+    (!tmax||(r.minutes>0&&r.minutes<=tmax))&&(!kid||r.kid_friendly)&&(!favO||(USER[ukey(r)]||{}).fav)&&(!madeO||(USER[ukey(r)]||{}).made)&&
+    !ex.some(w=>r._ing.some(i=>i.includes(w))||r._allerg.includes(w))&&
+    [...chipSel].every(t=>(r.dietary||[]).includes(t)||(r.tags||[]).includes(t)||r.cuisine===t));
+  if(mode==="pantry"){
+    const have=raw.split(/[,\n]/).map(norm).filter(Boolean).map(w=>w.split(" ").map(stem).join(" "));
+    if(!have.length)return sortRes(base.map(r=>({r,score:0})));
+    for(const r of base){
+      const ings=r._ing.map(i=>i.split(" ").map(stem).join(" "));
+      const matched=ings.filter(i=>have.some(h=>i===h||i.includes(h)||h.includes(i)));
+      if(!matched.length)continue;
+      const missing=ings.filter(i=>!matched.includes(i));
+      out.push({r,score:matched.length/ings.length+matched.length*0.01,matched:matched.length,total:ings.length,missing});
+    }
+  } else {
+    const toks=norm(raw).split(" ").filter(Boolean).map(stem);
+    if(!toks.length)return sortRes(base.map(r=>({r,score:0})));
+    for(const r of base){
+      let score=0,ok=true;const hits=[];
+      for(const t of toks){
+        let s=0;
+        if(r._title.includes(t))s+=5;
+        if(r._ing.some(i=>i.includes(t))){s+=3;hits.push(t)}
+        else if(r._raw.includes(t)){s+=2;hits.push(t)}
+        if(r._tags.includes(t))s+=2;
+        if(r._book.includes(t))s+=1;
+        if(!s){ok=false;break}
+        score+=s;
+      }
+      if(ok)out.push({r,score,hits});
+    }
+  }
+  return sortRes(out);
+}
+
+/* ---------- render ---------- */
+function render(){
+  const res=runSearch();
+  $("count").textContent=mode==="pantry"&&!$("q").value.trim()?"Type what you have, separated by commas (chicken, lemon, garlic)":`${res.length} result${res.length===1?"":"s"}`;
+  if(!res.length){$("results").innerHTML='<div class="empty">Nothing matches. Try fewer words or clear a filter.</div>';return}
+  $("results").innerHTML=res.slice(0,100).map(({r,matched,total,missing,hits})=>{
+    const u=USER[ukey(r)]||{};
+    const sub=[u.fav?"★":"",r.book,r.restaurant?r.restaurant+(r.city?", "+r.city:""):r.author,r.page?"p. "+r.page:"",r.minutes?r.minutes+" min":"",r.confidence==="low"?"check photo":""].filter(Boolean).map(esc).join(" · ");
+    let extra="";
+    if(matched!==undefined)extra=`<div class="hit">${matched}/${total} ingredients on hand${missing.length?` <span class="miss">· need ${esc(missing.slice(0,4).join(", "))}${missing.length>4?"…":""}</span>`:""}</div>`;
+    else if(hits&&hits.length)extra=`<div class="hit">matches ${esc(hits.join(", "))} in ingredients</div>`;
+    const raw=(r.ingredients_raw&&r.ingredients_raw.length?r.ingredients_raw:r.ingredients||[]);
+    return `<article class="${openId===r.id?"open":""}" data-id="${r.id}">
+      <button class="head" aria-expanded="${openId===r.id}"><h2>${esc(r.title||"(untitled)")}</h2><div class="meta">${sub}</div>${extra}</button>
+      <div class="detail">
+        <h3>Ingredients</h3><ul>${raw.map(i=>`<li>${esc(i)}</li>`).join("")}</ul>
+        ${r.steps?`<h3>Method</h3><div>${esc(r.steps)}</div>`:""}
+        ${(r.author||r.year||r.publisher||r.restaurant)?`<h3>Book</h3><div>${esc([r.author,r.year,r.restaurant?"Restaurant: "+[r.restaurant,r.city,r.country].filter(Boolean).join(", "):"",[r.publisher,r.place].filter(Boolean).join(", ")].filter(Boolean).join(" · "))}</div>`:""}
+        ${(r.methods&&r.methods.length)||r.difficulty||r.servings||r.spice?`<h3>Details</h3><div>${esc([r.difficulty,r.servings?"serves "+r.servings:"",r.spice&&r.spice!=="none"?"spice: "+r.spice:"",(r.methods||[]).join(", "),(r.equipment||[]).join(", ")].filter(Boolean).join(" · "))}</div>`:""}
+        ${(r.allergens&&r.allergens.length)?`<h3>Likely contains (model guess, verify)</h3><div>${esc(r.allergens.join(", "))}</div>`:""}
+        <div class="tags">${[r.cuisine,r.dish_type,...(r.dietary||[]),...(r.tags||[])].filter(Boolean).map(t=>`<span>${esc(t)}</span>`).join("")}</div>
+        <textarea data-note="${r.id}" placeholder="Your notes (e.g. cut the salt, kids loved it)">${esc(u.note||"")}</textarea>
+        <div class="tools"><button data-fav="${r.id}" aria-pressed="${!!u.fav}">★ Favorite</button><button data-made="${r.id}" aria-pressed="${!!u.made}">✓ Made it</button><button data-copy="${r.id}">Copy ingredients</button>${r.photos&&r.photos[0]?`<span class="meta" style="align-self:center">Photo: ${esc(r.photos[0])}</span>`:""}</div>
+      </div></article>`}).join("");
+}
+
+/* ---------- events ---------- */
+let timer;
+$("q").addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(render,120)});
+["book","dish","course","season","time","sort","kid","fav","made"].forEach(id=>$(id).addEventListener("change",render));
+$("exclude").addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(render,200)});
+const saveUser=()=>DB.set("user",USER);
+$("results").addEventListener("input",e=>{const t=e.target.closest("[data-note]");if(!t)return;const r=DATA.find(x=>x.id==t.dataset.note);(USER[ukey(r)]=USER[ukey(r)]||{}).note=t.value;clearTimeout(timer);timer=setTimeout(saveUser,400)});
+$("chips").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;const t=b.dataset.t;chipSel.has(t)?chipSel.delete(t):chipSel.add(t);b.setAttribute("aria-pressed",chipSel.has(t));render()});
+function setMode(m){mode=m;$("m-search").setAttribute("aria-pressed",m==="search");$("m-pantry").setAttribute("aria-pressed",m==="pantry");
+  $("q").placeholder=m==="pantry"?"chicken, lemon, garlic, rice":"Search title, ingredient, tag, book";render()}
+$("m-search").onclick=()=>setMode("search");$("m-pantry").onclick=()=>setMode("pantry");
+$("results").addEventListener("click",e=>{
+  const fb=e.target.closest("[data-fav],[data-made]");
+  if(fb){const id=fb.dataset.fav??fb.dataset.made,k=fb.dataset.fav!==undefined?"fav":"made";const r=DATA.find(x=>x.id==id);const u=(USER[ukey(r)]=USER[ukey(r)]||{});u[k]=!u[k];saveUser();render();return}
+  if(e.target.closest("textarea"))return;
+  const c=e.target.closest("[data-copy]");
+  if(c){const r=DATA.find(x=>x.id==c.dataset.copy);const t=(r.ingredients_raw&&r.ingredients_raw.length?r.ingredients_raw:r.ingredients).join("\n");
+    (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>c.textContent="Copied",()=>c.textContent="Copy not available");return}
+  const a=e.target.closest("article");if(!a)return;
+  const id=+a.dataset.id;openId=openId===id?null:id;a.classList.toggle("open",openId===id);a.querySelector(".head").setAttribute("aria-expanded",openId===id);
+  document.querySelectorAll("article.open").forEach(x=>{if(x!==a||openId!==id)x.classList.remove("open")});
+});
+$("file").addEventListener("change",async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const list=JSON.parse(await f.text());if(!Array.isArray(list))throw 0;await DB.set("recipes",list);prepare(list);render()}
+  catch(err){alert("That file isn't a valid recipes.json.")}
+});
+$("export").onclick=async()=>{
+  const name="cookbook-notes-"+new Date().toISOString().slice(0,10)+".json";
+  const file=new File([JSON.stringify(USER,null,1)],name,{type:"application/json"});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}
+  }catch(e){if(e&&e.name==="AbortError")return}
+  const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();
+};
+$("import").addEventListener("change",async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const d=JSON.parse(await f.text());if(!d||typeof d!=="object"||Array.isArray(d))throw 0;
+    USER={...USER,...d};await saveUser();render();alert("Imported "+Object.keys(d).length+" recipes' notes.")}
+  catch(err){alert("That doesn't look like a notes file.")}
+});
+$("reset").onclick=async()=>{await DB.del("recipes");prepare(SAMPLE);render()};
+
+(async()=>{USER=(await DB.get("user"))||{};const saved=await DB.get("recipes");prepare(saved&&saved.length?saved:SAMPLE);render()})();
+</script>
+</body>
+</html>
