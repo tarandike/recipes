@@ -96,6 +96,7 @@ textarea{width:100%;min-height:84px;border:1px solid var(--line);border-radius:1
 .srow input{width:22px;height:22px;margin-top:1px;accent-color:var(--acc)}
 .srow.done span{text-decoration:line-through;color:var(--muted)}
 .srow small{display:block;color:var(--muted)}
+a.btn{display:grid;place-items:center;text-decoration:none;color:var(--ink)}
 .data{margin:18px 12px;display:grid;gap:8px}
 .data label.btn{display:grid;place-items:center;cursor:pointer}
 #toast{position:fixed;left:50%;bottom:calc(var(--tabs) + env(safe-area-inset-bottom) + 14px);translate:-50% 20px;opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:40;transition:.25s}
@@ -282,7 +283,7 @@ function renderList(){
 }
 function activeCount(){let n=0;Object.values(F.sets).forEach(s=>n+=s.size);return n+(F.book?1:0)+(F.time?1:0)+(F.kid?1:0)+(F.ex.trim()?1:0)}
 function buildChips(){
-  const top=cnt(r=>r.tags||[]).filter(e=>e[1]>1).slice(0,18);
+  const top=cnt(r=>r.tags||[]).filter(e=>e[1]>1&&e[1]<DATA.length*.3).slice(0,18); // skip tags on >30% of recipes: useless as filters
   $("#chips").innerHTML=top.map(([t,n])=>`<button class="chip" data-set="tag" data-v="${esc(t)}" aria-pressed="${F.sets.tag.has(t)}">${esc(t)}</button>`).join("");
 }
 function group(label,key,vals){
@@ -318,7 +319,9 @@ function openDetail(id){
     <div class="dh">Details</div><div class="wrap">${[r.cuisine,r.dish_type,r.course,...(r.dietary||[]),...(r.methods||[]),...(r.equipment||[]),...(r.tags||[])].filter((v,i,a)=>v&&a.indexOf(v)===i).map(t=>`<span class="chip" style="height:30px;font-size:13px">${esc(t)}</span>`).join("")}</div>
     ${(r.allergens||[]).length?`<div class="meta" style="margin-top:10px">Likely contains (model guess, verify): ${esc(r.allergens.join(", "))}</div>`:""}
     <div class="dh">Notes</div><textarea data-note="${r.id}" placeholder="e.g. halve the salt, kids loved it">${esc(u.note||"")}</textarea>
-    <div class="meta" style="margin-top:14px">Photo: ${esc((r.photos&&r.photos[0])||"")}</div>`;
+    <div class="dh">Original photo</div>
+    <div class="acts" style="flex-wrap:wrap">${(r.photo_urls||[]).slice(0,4).map((u,i,a)=>`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Open in Google Photos${a.length>1?" "+(i+1):""}</a>`).join("")}<button class="btn" data-copyname="${r.id}">Copy filename</button></div>
+    <div class="meta">${esc((r.photos||[]).map(p=>p.split("/").pop()).join(", "))}</div>`;
   $("#sd").classList.add("open");document.body.classList.add("lock");$("#dbody").scrollTop=0;
 }
 function closeSheets(){$$(".sheet").forEach(s=>s.classList.remove("open"));document.body.classList.remove("lock");CUR=null}
@@ -367,6 +370,9 @@ document.addEventListener("click",e=>{
     const r=DATA.find(x=>x.id==el.dataset.shop),lines=r.ingredients_raw&&r.ingredients_raw.length?r.ingredients_raw:r.ingredients||[];
     let n=0;lines.forEach(l=>{if(!SHOP.some(i=>i.t.toLowerCase()===l.toLowerCase()&&i.from===nice(r.title))){SHOP.push({t:l,from:nice(r.title),done:false});n++}});
     saveShop();toast(n?`Added ${n} item${n===1?"":"s"} to your list`:"Already on your list");return}
+  if(el=t.closest("[data-copyname]")){
+    const r=DATA.find(x=>x.id==el.dataset.copyname),txt=(r.photos||[]).map(p=>p.split("/").pop().replace(/\.[^.]+$/,"")).join(" ");
+    (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast("Copied: "+txt),()=>toast("Copy not available"));return}
   if(el=t.closest("[data-open]")){openDetail(el.dataset.open);return}
 });
 document.addEventListener("input",e=>{
