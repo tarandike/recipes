@@ -196,7 +196,7 @@ a.btn{display:grid;place-items:center;text-decoration:none;color:var(--ink)}
 
 <div class="sheet" id="sd"><div class="scrim" data-close></div>
   <div class="panel full" role="dialog" aria-label="Recipe">
-    <div class="ph"><span class="sub0" id="dbook"></span><div class="hdr"><button class="x" id="dshare" aria-label="Share recipe"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button><button class="x" data-close aria-label="Close">×</button></div></div>
+    <div class="ph"><span class="sub0" id="dbook"></span><div class="hdr"><button class="x" id="dshare" aria-label="Share recipe page"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button><button class="x" data-close aria-label="Close">×</button></div></div>
     <div class="pb" id="dbody"></div>
   </div></div>
 <div class="sheet" id="sr"><div class="scrim" data-close></div>
@@ -382,7 +382,7 @@ function openDetail(id){
     <div class="stats">${stat("Time",r.minutes?r.minutes+" min":"")}${stat("Prep",r.prep_minutes?r.prep_minutes+" min":"")}${stat("Serves",r.servings)}${stat("Level",cap(r.difficulty))}${stat("Spice",r.spice&&r.spice!=="none"?cap(r.spice):"")}</div>
     <div class="acts"><button class="btn" data-fav="${r.id}" aria-pressed="${!!u.fav}">${u.fav?"♥ Saved":"♡ Save"}</button><button class="btn" data-made="${r.id}" aria-pressed="${!!u.made}">${u.made?"✓ Made it":"Made it?"}</button><button class="btn" data-shop="${r.id}">+ Shopping</button></div>
     ${pics.length?`<div class="dh">Recipe page${pics.length>1?"s":""} · tap to enlarge</div><div class="pics">${pics.map(u=>`<img src="${u}" alt="Cookbook page" data-lb>`).join("")}</div>`:""}
-    <div class="dh">Ingredients</div>${lines.length?`<ul class="ing">${lines.map(i=>`<li>${esc(i)}</li>`).join("")}</ul>`:'<div class="meta">None captured for this photo.</div>'}
+    <div class="dh">Ingredients</div>${lines.length?`<ul class="ing">${lines.map(i=>`<li>${esc(i)}</li>`).join("")}</ul><button class="btn" data-shareing="${r.id}" style="height:40px;margin-top:8px;font-size:14px;flex:none;width:auto;padding:0 16px">Share ingredients</button>`:'<div class="meta">None captured for this photo.</div>'}
     ${r.steps?`<div class="dh">Method</div><div>${esc(r.steps)}</div>`:""}
     <div class="dh">Details</div><div class="wrap">${[r.cuisine,r.dish_type,r.course,...(r.dietary||[]),...(r.methods||[]),...(r.equipment||[]),...(r.tags||[])].filter((v,i,a)=>v&&a.indexOf(v)===i).map(t=>`<span class="chip" style="height:30px;font-size:13px">${esc(t)}</span>`).join("")}</div>
     ${(r.allergens||[]).length?`<div class="meta" style="margin-top:10px">Likely contains (model guess, verify): ${esc(r.allergens.join(", "))}</div>`:""}
@@ -455,7 +455,13 @@ async function shareText(title,text){
   (navigator.clipboard?navigator.clipboard.writeText(text):Promise.reject()).then(()=>toast("Copied to clipboard"),()=>toast("Sharing isn't available here"));
 }
 const ingLines=r=>r.ingredients_raw&&r.ingredients_raw.length?r.ingredients_raw:r.ingredients||[];
-const shareRecipe=r=>shareText(nice(r.title),[nice(r.title),[r.book,r.author?"by "+r.author:"",r.page?"p. "+r.page:""].filter(Boolean).join(", "),"","Ingredients:",...ingLines(r).map(i=>"• "+i)].join("\n"));
+const shareIngredients=r=>shareText(nice(r.title),[nice(r.title),[r.book,r.author?"by "+r.author:"",r.page?"p. "+r.page:""].filter(Boolean).join(", "),"","Ingredients:",...ingLines(r).map(i=>"• "+i)].join("\n"));
+const pageFiles=r=>(r.photos||[]).filter(k=>PACK&&PIDX&&PIDX.items[k]).slice(0,4).map((k,i)=>{const[o,l]=PIDX.items[k];return new File([PACK.slice(o,o+l,"image/jpeg")],((nice(r.title).replace(/[^\w]+/g,"-").slice(0,40))||"recipe")+"-"+(i+1)+".jpg",{type:"image/jpeg"})});
+async function shareRecipe(r){
+  const files=pageFiles(r),cap=[nice(r.title),[r.book,r.author?"by "+r.author:"",r.page?"p. "+r.page:""].filter(Boolean).join(", ")].join("\n");
+  if(files.length){try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:nice(r.title),text:cap});return}}catch(e){if(e&&e.name==="AbortError")return}}
+  if(!files.length)toast(PIDX?"No page photo for this recipe, sharing the ingredients":"Load photos.pack to share the page photo");
+  shareIngredients(r)}
 const addToShop=r=>{let n=0;const from=nice(r.title);ingLines(r).forEach(l=>{if(!SHOP.some(i=>i.t.toLowerCase()===l.toLowerCase()&&i.from===from)){SHOP.push({t:l,from,done:false});n++}});return n};
 
 const SEA={spring:"asparagus|pea|snap pea|snow pea|rhubarb|radish|artichoke|strawberry|fava bean|morel|new potato|arugula|spinach|spring onion|ramp|chive|mint|watercress|sorrel",
@@ -542,6 +548,7 @@ document.addEventListener("click",e=>{
   if(el=t.closest("[data-popt]")){POPT[el.dataset.popt]=!POPT[el.dataset.popt];PARTY=null;renderShuffle();return}
   if(el=t.closest("[data-pdiet]")){const d=el.dataset.pdiet;PDIET.has(d)?PDIET.delete(d):PDIET.add(d);PARTY=null;renderShuffle();return}
   if(t.closest("#sharemenu")){shareMenu();return}
+  if(el=t.closest("[data-shareing]")){const r=DATA.find(x=>x.id==el.dataset.shareing);if(r)shareIngredients(r);return}
   if(t.closest("[data-inseason]")){F.inseason=!F.inseason;afterFilter();return}
   if(el=t.closest("[data-close]")){closeSheets();return}
   if(el=t.closest("[data-tab]")){setTab(el.dataset.tab);return}
@@ -613,7 +620,7 @@ $("#f-notes").addEventListener("change",async e=>{
   catch(x){alert("That doesn't look like a notes file.")}
 });
 
-const VERSION="2026-12-02b";
+const VERSION="2026-12-02c";
 const standalone=(typeof matchMedia!=="undefined"&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;
 $("#ver").textContent="App version "+VERSION+(standalone?" · Home Screen app":"");
 $("#pwahint").hidden=standalone;

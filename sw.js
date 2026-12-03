@@ -1,7 +1,7 @@
 // Caches the app shell so it opens instantly and works offline.
 // Your recipes and notes are NOT stored here (they live in the browser database).
 // Bump V when you change files, so phones pick up the new version.
-const V = "cookbooks-v2";
+const V = "cookbooks-v3";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
